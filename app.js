@@ -52,7 +52,7 @@ function centred(el) {
 }
 const toSlide = (el, i, smooth = true) => {
   const c = el.children[i];
-  if (c) el.scrollTo({ left: c.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: smooth ? "smooth" : "instant" });
+  if (c) el.scrollTo({ left: c.offsetLeft - el.offsetLeft - (el.clientWidth - c.offsetWidth) / 2, behavior: smooth ? "smooth" : "instant" });
 };
 const onScroll = (el, fn) => {
   let raf;
@@ -82,8 +82,9 @@ models.innerHTML = LOOKS.map((n, i) => `<div class="model" data-i="${i}"><img sr
 $("#dots").innerHTML = LOOKS.map(() => "<i></i>").join("");
 const PIECES = ["Saree", "Blouse", "Lehenga", "Border", "Drape"];
 let look = -1;
-function showLook() {
-  const i = centred(models);
+const wide = matchMedia("(min-width:900px)");
+function showLook(pick) {
+  const i = typeof pick === "number" ? pick : centred(models);
   if (i === look) return;
   look = i;
   $$(".model").forEach((m, j) => m.classList.toggle("on", i === j));
@@ -96,8 +97,8 @@ function showLook() {
   $("#addlook").textContent = `Add the look · ${inr(total)}`;
   $("#addlook").onclick = () => add(LOOKS[i] + " (full look)", total);
 }
-onScroll(models, showLook);
-models.onclick = (e) => { const m = e.target.closest(".model"); if (m) toSlide(models, +m.dataset.i); };
+onScroll(models, () => showLook());
+models.onclick = (e) => { const m = e.target.closest(".model"); if (!m) return; if (wide.matches) showLook(+m.dataset.i); else toSlide(models, +m.dataset.i); };
 
 /* ---------- pick a silk ---------- */
 const CARDS = [["MAGENTA", "SHOT SILK", "#4a14d8", 1, 29800], ["PALACE", "CHECK", "#d90f2e", 0, 19900], ["BENGAL", "GARDEN", "#f2ad00", 4, 24600], ["KANCHI", "RANI", "#c40f45", 3, 32400], ["BENARES", "GOLD", "#d9a800", 5, 41800], ["KOORAI", "CHECK", "#0f9d3a", 2, 18600], ["MONSOON", "TEAL", "#1166d6", 2, 27500], ["SUNSET", "ZARI", "#f07a00", 5, 30900]];
@@ -143,7 +144,7 @@ rail.onclick = (e) => {
   const h = e.target.closest(".hang");
   if (!h) return;
   const i = +h.dataset.item;
-  if (!h.classList.contains("on")) return toSlide(rail, [...rail.children].indexOf(h));
+  if (!wide.matches && !h.classList.contains("on")) return toSlide(rail, [...rail.children].indexOf(h));
   sheet(`<img class="hero-img" src="${img("item" + i)}" alt=""><h3>${ITEM_NAMES[i]}</h3><p class="sub">${KIND[i]} · ${inr(ITEM_PRICE[i])}</p><button class="btn" id="sheetadd">Add to bag</button>`);
   $("#sheetadd").onclick = () => { add(ITEM_NAMES[i], ITEM_PRICE[i]); closeSheet(); };
 };
@@ -291,12 +292,30 @@ const spy = () => {
 };
 addEventListener("scroll", spy, { passive: true });
 
+/* previous / next buttons for mouse users */
+[$("#cards"), $("#rail"), $("#tall"), $("#fan"), $("#phones")].forEach((el) => {
+  const box = document.createElement("div");
+  box.className = "slider";
+  el.before(box);
+  box.append(el);
+  [["l", "\u2039", -1], ["r", "\u203a", 1]].forEach(([side, sign, dir]) => {
+    const b = document.createElement("button");
+    b.className = "arrow " + side;
+    b.textContent = sign;
+    b.setAttribute("aria-label", dir < 0 ? "Previous" : "Next");
+    b.onclick = () => el.scrollBy({ left: dir * (el === $("#fan") ? el.firstElementChild.offsetWidth : el.clientWidth * 0.6), behavior: "smooth" });
+    box.append(b);
+  });
+});
+
 fillRail("All pieces");
 weaveText();
 spy();
 requestAnimationFrame(() => {
-  toSlide(models, 2, false); showLook();
-  toSlide(cards, 1, false); tilt();
-  toSlide(rail, 2, false); markRail();
+  if (wide.matches) showLook(2); else { toSlide(models, 2, false); showLook(); }
+  if (!wide.matches) toSlide(cards, 1, false);
+  tilt();
+  if (!wide.matches) toSlide(rail, 2, false);
+  markRail();
   toSlide(fan, 3, false); spread();
 });
